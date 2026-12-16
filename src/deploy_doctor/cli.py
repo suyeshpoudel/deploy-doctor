@@ -129,3 +129,40 @@ def export(
     except OSError as exc:
         typer.echo("Cannot export. Choose a new writable path.", err=True)
         raise typer.Exit(2) from exc
+
+
+@app.command()
+def serve(port: Annotated[int, typer.Option(min=1024, max=65535)] = 8765) -> None:
+    """Start a private loopback dashboard and print a single-use link."""
+    import secrets
+    import socket
+
+    import uvicorn
+
+    from .web.app import create_app
+
+    token = secrets.token_urlsafe(32)
+    with socket.socket() as sock:
+        try:
+            sock.bind(("127.0.0.1", port))
+            sock.listen()
+        except OSError as exc:
+            typer.echo("Cannot bind to loopback. Choose another --port.", err=True)
+            raise typer.Exit(2) from exc
+        try:
+            dashboard = create_app(Store(), port, token)
+        except HistoryError as exc:
+            typer.echo(str(exc), err=True)
+            raise typer.Exit(3) from exc
+        server = uvicorn.Server(
+            uvicorn.Config(
+                dashboard,
+                host="127.0.0.1",
+                port=port,
+                proxy_headers=False,
+                access_log=False,
+                log_level="critical",
+            )
+        )
+        typer.echo(f"Open once on this machine  http://127.0.0.1:{port}/start#{token}")
+        server.run(sockets=[sock])

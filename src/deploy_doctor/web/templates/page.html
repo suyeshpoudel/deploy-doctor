@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en" data-type="software"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ view }} · Deploy Doctor</title><link rel="stylesheet" href="/static/app.css">
+{% if job and job[1]=='running' and attempt < 25 %}<meta http-equiv="refresh" content="1;url=/runs/{{key}}?attempt={{attempt+1}}">{% endif %}
+</head><body>
+{% macro guard() %}<input type="hidden" name="csrf" value="{{ csrf }}">{% endmacro %}
+{% macro badge(state) %}<span class="badge {{state}}">{{state}}</span>{% endmacro %}
+{% macro pending() %}{% for id,item in jobs.items() if not selected or selected==item[0] %}
+<a class="row" href="/runs/{{id}}">{{item[0]}} {{badge(item[1])}}</a>{% endfor %}{% endmacro %}
+<header><nav><a href="/" class="brand"><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#1ce0ac"/><path d="M4 16h7l3-8 4 16 3-8h7" fill="none" stroke="#092923" stroke-width="2.5"/></svg> Deploy Doctor</a>
+{% for url,name in [('/','Overview'),('/history','History'),('/settings','Settings')] %}<a href="{{url}}" {% if view==name %}aria-current="page"{% endif %}>{{name}}</a>{% endfor %}
+<small>Local session</small></nav></header>
+<main><div class="line"><h1>{{view}}</h1>{% if view=='Overview' and profiles %}<a class="button" href="/edit">+ New profile</a>{% endif %}</div>
+{% if error %}<p role="alert">{{error}}</p>{% endif %}
+{% if view=='Overview' %}
+{{pending()}}
+{% if not profiles %}
+<section class="welcome"><div><h2>Check your first deployment</h2><p>Start with an HTTP health URL. Add Redis and WebSocket routes to diagnose realtime delivery.</p>
+<a class="button" href="/edit">Create profile</a></div>
+<ol>{% for layer in ['Public HTTP','Direct ASGI','Redis PING','Public WebSocket','Direct WebSocket'] %}<li>{{layer}}</li>{% endfor %}</ol></section>
+{% else %}
+<section><h2>Deployment profiles</h2>
+{% for id,p in profiles.items() %}{% set r=latest[id] %}
+<div class="row"><div><strong>{{p.label}}</strong><code>{{id}}</code></div>
+{% if r %}<a href="/runs/{{r.run_id}}">{{badge(r.status)}} {{r.timestamp.strftime('%d %b, %H:%M UTC')}}</a>{% else %}<span>No runs yet</span>{% endif %}
+<div class="actions"><a href="/edit?key={{id}}">Edit</a><a class="button" href="/preview/{{id}}">Preview</a></div></div>
+{% endfor %}</section>{% endif %}
+{% elif values is defined %}
+<form method="post" action="/profiles"><section>{{guard()}}
+<input type="hidden" name="original" value="{{original}}">
+<h2>Deployment</h2><p>Only check systems you administer. Use nonmutating health routes without query strings or credentials.</p>
+<div class="grid">
+{% for key,label,hint in [('id','Profile ID','staging'),('label','Display name','Staging'),('http_url','HTTP health URL','https://example.test/health/'),('expected_status','Expected HTTP status','200'),('asgi_url','Direct ASGI · loopback','http://127.0.0.1:8001/health/'),('redis_url','Redis URL · no credentials','redis://127.0.0.1:6379'),('redis_env','Redis variable instead of URL','REDIS_URL'),('ws_url','Public WebSocket','wss://example.test/ws/'),('direct_ws_url','Direct WebSocket · loopback','ws://127.0.0.1:8001/ws/'),('origin','WebSocket Origin','https://example.test')] %}
+<label>{{label}}{% if loop.index<=3 %} *{% endif %}<input name="{{key}}" placeholder="{{hint}}" value="{{values.get(key) or ''}}" {% if loop.index<=3 %}required{% endif %} {% if key=='id' and original %}readonly{% endif %}></label>
+{% endfor %}</div>
+<label><input type="checkbox" name="comparable_ws" {% if values.comparable_ws %}checked{% endif %}> Both WebSocket paths use equivalent routes, Origin and authentication.</label>
+<button>Save and preview</button></section></form>
+{% if original %}<form method="post" action="/delete/{{original}}">{{guard()}}<label><input type="checkbox" required name="confirm"> Delete this profile and keep its history</label><button class="danger">Delete profile</button></form>{% endif %}
+{% elif view=='Preview' %}
+<section><h2>{{profile.label}}</h2><p>Checks run in order from this machine. Each has 3 seconds, with a 20-second overall limit.</p>
+{% for id,target in targets.items() %}<div class="row"><strong>{{id}}</strong><code>{{target or 'Skipped · no input'}}</code></div>{% endfor %}
+<p>Expected HTTP {{profile.expected_status}} · WebSocket comparison {{'enabled' if profile.comparable_ws else 'off'}}</p>
+<form method="post" action="/run/{{profile.id}}" class="actions">{{guard()}}<button>Run checks</button><a href="/edit?key={{profile.id}}">Edit profile</a></form></section>
+{% elif job %}
+<section><h2>{{job[0]}} {{badge(job[1])}}</h2>
+{% if job[1]=='running' %}<p role="status">{{'Waiting for checks to finish…' if attempt<25 else 'Automatic refresh stopped.'}}</p><a href="/runs/{{key}}">Refresh status</a>
+{% else %}<p>No report was produced. Review the profile and retry from Overview.</p>{% endif %}</section>
+{% elif report %}
+<section><div class="line"><h2>{{report.profile_id}} {{badge(report.status)}}</h2><div class="actions">
+<a href="/runs/{{report.run_id}}/json">JSON</a><a href="/runs/{{report.run_id}}/markdown">Markdown</a><a href="/history?profile_id={{report.profile_id}}">Compare runs</a></div></div>
+<p>{{report.timestamp.strftime('%d %b %Y, %H:%M:%S UTC')}} · {{report.duration_ms}} ms</p>
+{% for r in report.checks %}<details><summary>{{badge(r.state)}} {{r.id}} <small>{{r.duration_ms}} ms</small></summary>
+<p>Evidence · {{r.reason}} {% if r.status %} · HTTP {{r.status}}{% endif %}</p></details>{% endfor %}</section>
+<section><h2>Next steps</h2>{% for f in report.findings %}<article><code>{{f.check_ids|join(' · ')}}</code><strong>{{f.observation}}</strong><p>{{f.interpretation}} {{f.next_step}}</p></article>{% endfor %}</section>
+{% elif view=='History' %}
+<form class="actions"><label>Profile ID<input name="profile_id" value="{{selected}}"></label><button>Filter</button></form>
+{{pending()}}
+{% if runs %}<section><form action="/compare"><div class="row"><strong>Run</strong><span>Before / After</span></div>
+{% for r in runs %}<div class="row"><a href="/runs/{{r.run_id}}">{{badge(r.status)}} {{r.profile_id}} · {{r.timestamp.strftime('%d %b %Y, %H:%M:%S UTC')}}</a>
+<div>{% for name in ['before','after'] %}<input type="radio" required name="{{name}}" value="{{r.run_id}}" aria-label="{{name}} run {{loop.index}} {{r.run_id}}">{% endfor %}</div></div>{% endfor %}
+<button>Compare selected</button></form></section>{% else %}<p>No matching reports. Run checks from Overview.</p>{% endif %}
+{% elif diff %}
+<section><h2>{{first.profile_id}}</h2><p>{{first.timestamp.isoformat()}} → {{last.timestamp.isoformat()}}</p>
+<strong>{{'Configuration changed. Interpret results separately.' if diff.config_changed else 'Configuration unchanged.'}}</strong>
+{% for item in diff.changes %}<div class="row"><code>{{item.describe()}}</code></div>{% endfor %}</section>
+{% elif view=='Settings' %}
+<section><h2>History retention</h2><form method="post">{{guard()}}<label>Latest runs per profile<input name="count" type="number" min="1" max="1000" value="{{count}}" required></label>
+<label><input type="checkbox" name="confirm"> Prune older runs immediately if reducing retention</label><button>Save retention</button></form></section>
+<section><h2>Clear history</h2><form method="post" action="/delete/_history">{{guard()}}<label><input type="checkbox" name="confirm" required> Permanently remove all completed reports and interrupted jobs</label><button class="danger">Clear history</button></form></section>
+{% endif %}</main></body></html>
