@@ -1,12 +1,13 @@
 import asyncio
 from importlib.metadata import version
 from pathlib import Path
+from typing import Literal
 
 import typer
 
-from .checks import http
 from .config import TEMPLATE, load_profile, sanitized
-from .models import State
+from .reports import terminal
+from .runner import run_profile
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_enable=False)
 
@@ -33,13 +34,17 @@ def init(config: Path = Path("doctor.toml")) -> None:
 def check(
     profile: str = typer.Option(...),
     config: Path = Path("doctor.toml"),
+    format: Literal["json", "text"] = "text",
     preview: bool = False,
     no_save: bool = typer.Option(False, "--no-save"),
 ) -> None:
     """Check a named deployment or preview destinations without connecting."""
     try:
         selected = load_profile(config, profile)
-        targets = selected.targets()
+        if preview:
+            targets = selected.targets()
+        else:
+            report = asyncio.run(run_profile(selected))
     except (ValueError, OSError):
         typer.echo(
             "Check TOML, unique profile IDs, endpoint URLs and referenced Redis settings.",
@@ -50,8 +55,5 @@ def check(
         for key, target in targets.items():
             typer.echo(f"{key} {sanitized(target.url) if target else 'not configured'}")
         return
-    health = targets["http.health"]
-    assert health
-    result = asyncio.run(http.run(health, 3))
-    typer.echo(f"{result.id} {result.state} {result.reason} {result.status or ''}")
-    raise typer.Exit(int(result.state != State.PASS))
+    typer.echo(report.model_dump_json() if format == "json" else terminal(report))
+    raise typer.Exit(report.exit_code)
