@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "deploy-doctor"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["typer>=0.16,<1","httpx>=0.28,<0.29","pydantic>=2.12,<3","redis>=6.4,<7","websockets>=15,<16"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pytest-asyncio>=1", "ruff", "mypy>=1.17"]
+
+[project.scripts]
+deploy-doctor = "deploy_doctor.cli:app"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
