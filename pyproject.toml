@@ -6,6 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "deploy-doctor"
 version = "0.1.0"
 description = "Local HTTP, ASGI, Redis and WebSocket diagnostics for Django deployments"
+readme = {text = "Deploy Doctor checks HTTP, ASGI, Redis and WebSocket endpoints you configure. Run deploy-doctor init for a TOML template or deploy-doctor serve for a loopback dashboard. Reports and history stay local.", content-type = "text/plain"}
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.11"
