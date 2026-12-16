@@ -1,0 +1,10 @@
+server {
+    listen 8080;
+    location / {
+        proxy_pass http://127.0.0.1:8001;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade ${UPGRADE};
+        proxy_set_header Connection "upgrade";
+    }
+}

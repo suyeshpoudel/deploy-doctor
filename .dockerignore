@@ -1,0 +1,9 @@
+*
+!demo/
+!demo/**
+!src/
+!src/**
+!pyproject.toml
+!LICENSE
+**/__pycache__/
+**/*.egg-info/

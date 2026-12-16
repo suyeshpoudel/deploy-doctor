@@ -1,0 +1,28 @@
+name: deploy-doctor-demo
+services:
+  edge:
+    image: nginx:alpine
+    ports: ["127.0.0.1:8766:8080"]
+    environment:
+      UPGRADE: "$$http_upgrade"
+    volumes:
+      - ./edge.template:/etc/nginx/templates/default.conf.template:ro
+  cache:
+    image: redis:7-alpine
+    network_mode: service:edge
+    command: ["redis-server","--bind","127.0.0.1","--save","","--appendonly","no","--requirepass","fixture"]
+    healthcheck:
+      test: ["CMD-SHELL","REDISCLI_AUTH=fixture redis-cli ping | grep PONG"]
+      interval: 1s
+      retries: 20
+  app:
+    build:
+      context: ..
+      dockerfile: demo/Dockerfile
+    network_mode: service:edge
+    environment:
+      DEMO_REDIS: redis://:fixture@127.0.0.1:6379
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://127.0.0.1:8080/',timeout=2)"]
+      interval: 2s
+      retries: 20

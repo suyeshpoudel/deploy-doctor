@@ -1,0 +1,4 @@
+services:
+  app:
+    environment:
+      DEMO_REDIS: redis://127.0.0.1:6399

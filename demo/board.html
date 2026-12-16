@@ -1,0 +1,33 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Release board · Deploy Doctor</title>
+<style>
+body{font:16px/1.5 system-ui;background:#f2f6f5;color:#183c39;margin:7%}
+header{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap}
+h1{letter-spacing:-.05em}strong{color:#a53623}strong.live{color:#00765e}
+main{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:28px 0}
+section{background:#e0eae7;min-height:230px;padding:18px;border-radius:14px}
+h2{font-size:17px;margin:0 0 16px}
+article{background:white;border-radius:8px;padding:16px;box-shadow:0 2px 4px #16373115}
+button{background:#096352;color:white;border:0;padding:12px 16px;border-radius:7px;font-weight:bold;cursor:pointer}
+small{color:#517371}
+</style>
+<header><h1>Release board</h1><strong role="status">Connecting…</strong></header>
+<p>Open this board in two tabs. Move the card and check whether both views update.</p>
+<main><section id="Ready"><h2>Ready</h2><article><small>DD-01</small><p>Verify realtime delivery</p></article></section><section id="Done"><h2>Done</h2></section></main>
+<button>Move to Done</button>
+<script>
+const socket=new WebSocket("ws://127.0.0.1:8766/ws/");
+const statusLabel=document.querySelector("strong"),card=document.querySelector("article"),button=document.querySelector("button");
+socket.onopen=()=>{statusLabel.textContent="Live updates connected";statusLabel.className="live"};
+socket.onclose=()=>{statusLabel.textContent="Offline · local changes only";statusLabel.className=""};
+function move(column){
+  document.getElementById(column).appendChild(card);
+  button.textContent=column==="Ready"?"Move to Done":"Move to Ready";
+}
+button.onclick=()=>{
+  const next=card.parentNode.id==="Ready"?"Done":"Ready";
+  move(next);
+  if(socket.readyState===1)socket.send(JSON.stringify(next));
+};
+socket.onmessage=e=>move(JSON.parse(e.data));
+</script></html>

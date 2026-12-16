@@ -1,0 +1,10 @@
+[[profiles]]
+id="demo"
+label="Realtime board"
+http_url="http://127.0.0.1:8080/"
+asgi_url="http://127.0.0.1:8001/"
+redis_env="DEMO_REDIS"
+ws_url="ws://127.0.0.1:8080/ws/"
+direct_ws_url="ws://127.0.0.1:8001/ws/"
+origin="http://127.0.0.1:8766"
+comparable_ws=true

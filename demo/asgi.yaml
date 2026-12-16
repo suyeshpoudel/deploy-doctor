@@ -1,0 +1,4 @@
+services:
+  app:
+    volumes:
+      - ./asgi.toml:/board/doctor.toml:ro
