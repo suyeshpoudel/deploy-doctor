@@ -1,0 +1,54 @@
+name: Verify
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  core:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+        python: ["3.11", "3.14"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --extra dev --python ${{ matrix.python }}
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync mypy src
+      - run: uv run --no-sync pytest -q --ignore=tests/e2e --ignore=tests/integration
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --extra dev --python 3.11
+      - run: uv run --no-sync playwright install --with-deps chromium --only-shell
+      - run: uv run --no-sync pytest -q tests/e2e
+  compose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --extra dev --python 3.11
+      - run: uv run --no-sync playwright install --with-deps chromium --only-shell
+      - run: docker compose -p doctor-fixtures -f demo/compose.yaml build app
+      - run: DOCTOR_COMPOSE=1 uv run --no-sync pytest -q tests/integration
+  distribution:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked --extra dev --python 3.11
+      - run: uv run --no-sync python -m build --installer uv
+      - run: uv run --no-sync twine check --strict dist/*
+      - run: |
+          uv venv /tmp/doctor-wheel --python 3.11
+          uv pip install --python /tmp/doctor-wheel/bin/python dist/*.whl
+          PATH="/tmp/doctor-wheel/bin:$PATH" /tmp/doctor-wheel/bin/python tests/smoke_wheel.py
+          sha256sum dist/* > dist/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deploy-doctor-distribution
+          path: dist/
