@@ -5,6 +5,9 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "deploy-doctor"
 version = "0.1.0"
+description = "Local HTTP, ASGI, Redis and WebSocket diagnostics for Django deployments"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = [
     "typer>=0.16,<1",
