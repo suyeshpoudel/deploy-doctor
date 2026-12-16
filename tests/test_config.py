@@ -21,6 +21,7 @@ valid = base + 'http_url="https://example.test"\n'
             base + f'http_url="{url}"'
             for url in [
                 "ftp://host",
+                "http://host/health/../other",
                 "https://SECRET@host",
                 "http://host/?SECRET",
                 "https://host#SECRET",

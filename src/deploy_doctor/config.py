@@ -4,7 +4,7 @@ import tomllib
 from ipaddress import ip_address
 from pathlib import Path
 from typing import Self
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 from pydantic import Field, model_validator
 
@@ -38,6 +38,7 @@ def validate_url(
         parts.scheme not in schemes
         or not parts.hostname
         or parts.port == 0
+        or any(part in (".", "..") for part in unquote(parts.path).split("/"))
         or any(c in url for c in "?#\\")
         or not url.isprintable()
         or re.search(r"\s", url)

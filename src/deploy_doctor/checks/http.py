@@ -21,6 +21,11 @@ def is_tls(exc: BaseException | None) -> bool:
     return False
 
 
+async def discard_location(response: httpx.Response) -> None:
+    # HTTPX otherwise parses a follow-up URL even when redirects are disabled.
+    response.headers.pop("location", None)
+
+
 async def run(
     target: CheckTarget,
     timeout_s: float,
@@ -34,6 +39,7 @@ async def run(
                 timeout=timeout_s,
                 trust_env=False,
                 follow_redirects=False,
+                event_hooks={"response": [discard_location]},
             ) as client,
             client.stream("GET", target.url) as response,
         ):
