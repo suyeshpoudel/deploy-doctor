@@ -62,3 +62,43 @@ async def test_single_handshake(status, reason):
     assert result.reason == reason and result.status == status
     assert paths == ["/health"] and not frames
     assert "SECRET" not in result.model_dump_json()
+
+
+@pytest.mark.parametrize("accept", [False, True])
+async def test_redis_uses_declared_identity_once(accept):
+    commands = []
+    closed = asyncio.Event()
+
+    async def legacy(reader, writer):
+        try:
+            while line := await reader.readline():
+                args = []
+                for _ in range(int(line[1:])):
+                    size = int((await reader.readline())[1:])
+                    args.append(await reader.readexactly(size))
+                    await reader.readexactly(2)
+                commands.append(args)
+                writer.write(
+                    b"-ERR wrong number of arguments for 'auth' command\r\n"
+                    if len(args) == 3 and not accept
+                    else b"+PONG\r\n"
+                    if args == [b"PING"]
+                    else b"+OK\r\n"
+                )
+                await writer.drain()
+        finally:
+            writer.close()
+            closed.set()
+
+    async with await asyncio.start_server(legacy, "127.0.0.1", 0) as server:
+        port = server.sockets[0].getsockname()[1]
+        result = await redis.run(
+            CheckTarget(id="redis.ping", url=f"redis://user:secret@127.0.0.1:{port}/2"),
+            1,
+        )
+        await asyncio.wait_for(closed.wait(), 1)
+    expected = [[b"AUTH", b"user", b"secret"]]
+    if accept:
+        expected.extend([[b"SELECT", b"2"], [b"PING"]])
+    assert commands == expected
+    assert result.reason == ("ok" if accept else "auth")

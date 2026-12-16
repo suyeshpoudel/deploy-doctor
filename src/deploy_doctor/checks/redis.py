@@ -15,9 +15,7 @@ async def run(target: CheckTarget, timeout_s: float) -> CheckResult:
     client = Redis(
         host=parts.hostname,
         port=parts.port or 6379,
-        db=int(parts.path[1:] or 0),
-        username=unquote(parts.username) if parts.username else None,
-        password=unquote(parts.password) if parts.password else None,
+        single_connection_client=True,
         ssl=parts.scheme == "rediss",
         ssl_check_hostname=True,
         ssl_cert_reqs="required",
@@ -28,9 +26,19 @@ async def run(target: CheckTarget, timeout_s: float) -> CheckResult:
         lib_version=None,
     )
     try:
+        # redis-py's automatic AUTH can retry as the default user on older
+        # servers. Authenticate once, on the same connection as SELECT and PING.
+        if parts.password is not None or parts.username:
+            username = unquote(parts.username) if parts.username else None
+            if not await client.auth(unquote(parts.password or ""), username=username):
+                return target.result(Reason.AUTH)
+        database = int(parts.path[1:] or 0)
+        if database and not await client.select(database):
+            return target.result(Reason.PROTOCOL)
         return target.result(Reason.OK if await client.ping() else Reason.PROTOCOL)
     except (
         errors.AuthenticationError,
+        errors.AuthenticationWrongNumberOfArgsError,
         errors.AuthorizationError,
         errors.NoPermissionError,
     ):
