@@ -1,6 +1,8 @@
 import ssl
+
 import httpx
-from ..models import Reason, CheckTarget, CheckResult
+
+from ..models import CheckResult, CheckTarget, Reason
 
 
 def rejected(status: int) -> Reason:
@@ -26,18 +28,20 @@ async def run(
     transport: httpx.AsyncBaseTransport | None = None,
 ) -> CheckResult:
     try:
-        async with httpx.AsyncClient(
-            transport=transport,
-            timeout=timeout_s,
-            trust_env=False,
-            follow_redirects=False,
-        ) as client:
-            async with client.stream("GET", target.url) as response:
-                status = response.status_code
-                return target.result(
-                    Reason.OK if status == target.expected_status else rejected(status),
-                    status,
-                )
+        async with (
+            httpx.AsyncClient(
+                transport=transport,
+                timeout=timeout_s,
+                trust_env=False,
+                follow_redirects=False,
+            ) as client,
+            client.stream("GET", target.url) as response,
+        ):
+            status = response.status_code
+            return target.result(
+                Reason.OK if status == target.expected_status else rejected(status),
+                status,
+            )
     except httpx.TimeoutException:
         return target.result(Reason.TIMEOUT)
     except (httpx.TransportError, ssl.SSLError) as exc:

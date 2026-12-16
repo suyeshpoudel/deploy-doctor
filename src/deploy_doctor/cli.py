@@ -1,9 +1,11 @@
 import asyncio
 from importlib.metadata import version
 from pathlib import Path
+
 import typer
-from .config import TEMPLATE, load_profile, sanitized
+
 from .checks import http
+from .config import TEMPLATE, load_profile, sanitized
 from .models import State
 
 app = typer.Typer(no_args_is_help=True, pretty_exceptions_enable=False)

@@ -1,6 +1,7 @@
-import pytest
 import httpx
+import pytest
 from typer.testing import CliRunner
+
 from deploy_doctor.cli import app
 
 runner = CliRunner()

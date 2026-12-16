@@ -1,12 +1,14 @@
 import os
 import re
 import tomllib
-from pathlib import Path
-from urllib.parse import urlsplit
 from ipaddress import ip_address
+from pathlib import Path
 from typing import Self
+from urllib.parse import urlsplit
+
 from pydantic import Field, model_validator
-from .models import Frozen, ProfileId, CheckId, CheckTarget
+
+from .models import CheckId, CheckTarget, Frozen, ProfileId
 
 TEMPLATE = """# Repeat [[profiles]] with a unique id for each deployment you operate.
 [[profiles]]

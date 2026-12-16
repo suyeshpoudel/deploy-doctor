@@ -1,6 +1,8 @@
 import ssl
+
 import httpx
 import pytest
+
 from deploy_doctor.checks.http import run
 from deploy_doctor.models import CheckTarget
 
