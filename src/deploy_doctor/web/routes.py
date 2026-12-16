@@ -67,7 +67,7 @@ def register(
             return page(
                 request,
                 "New profile",
-                values=data,
+                values={},
                 error="That ID already exists. Choose another ID.",
                 status=422,
             )
